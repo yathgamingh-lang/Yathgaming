@@ -1,0 +1,6 @@
+{
+  "name": "NOW GLIDE",
+  "description": "Futuristic Dynamic Island customization studio, live system overlays, quick controls, and live cricket and football scoreboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

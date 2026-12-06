@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated NOW GLIDE user profile, membership tier, and app preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the dashboard and settings."
+        },
+        "email": {
+          "type": "string",
+          "description": "Account email address."
+        },
+        "membershipTier": {
+          "type": "string",
+          "enum": ["FREE", "PREMIUM"],
+          "description": "Current membership tier."
+        },
+        "activationToken": {
+          "type": "string",
+          "description": "Server-verified SHA-256 activation proof submitted during Premium unlock."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "Preferred UI language ISO code."
+        },
+        "uiThemeMode": {
+          "type": "string",
+          "enum": ["AUTO_TIER", "FREE_RED_GLASS", "PREMIUM_ROYAL_GOLD", "CORE_FUSION"],
+          "description": "Preferred dashboard visual theme."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether initial membership selection was completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "membershipTier",
+        "languageCode",
+        "uiThemeMode",
+        "onboardingCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IslandConfig": {
+      "title": "IslandConfig",
+      "description": "Saved Dynamic Island layout, theme, animation, and feature toggles.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "presetId": {
+          "type": "string",
+          "description": "Preset theme identifier."
+        },
+        "name": {
+          "type": "string",
+          "description": "Configuration name."
+        },
+        "widthDp": {
+          "type": "integer",
+          "description": "Compact pill width in dp."
+        },
+        "heightDp": {
+          "type": "integer",
+          "description": "Compact pill height in dp."
+        },
+        "horizontalOffsetDp": {
+          "type": "integer",
+          "description": "Horizontal offset from center in dp."
+        },
+        "verticalOffsetDp": {
+          "type": "integer",
+          "description": "Vertical offset from top in dp."
+        },
+        "cornerRadiusDp": {
+          "type": "integer",
+          "description": "Corner radius in dp."
+        },
+        "backgroundColorHex": {
+          "type": "string",
+          "description": "Island background hex color."
+        },
+        "accentColorHex": {
+          "type": "string",
+          "description": "Island accent hex color."
+        },
+        "transparencyPercent": {
+          "type": "integer",
+          "description": "Background opacity percentage (10-100)."
+        },
+        "borderGlowEnabled": {
+          "type": "boolean",
+          "description": "Whether animated border glow is enabled."
+        },
+        "borderGlowIntensity": {
+          "type": "integer",
+          "description": "Border glow intensity (0-100)."
+        },
+        "animationStyle": {
+          "type": "string",
+          "enum": ["SPRING", "FLUID", "PULSE", "HYPER_GLIDE"],
+          "description": "Island expand/collapse animation curve."
+        },
+        "animationSpeedMs": {
+          "type": "integer",
+          "description": "Animation duration in milliseconds."
+        },
+        "iconSizeDp": {
+          "type": "integer",
+          "description": "Island icon size in dp."
+        },
+        "textSizeSp": {
+          "type": "integer",
+          "description": "Island text size in sp."
+        },
+        "islandEnabled": {
+          "type": "boolean",
+          "description": "Master toggle for overlay island."
+        },
+        "chargingEnabled": {
+          "type": "boolean",
+          "description": "Charging animation feature toggle."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Notification preview feature toggle."
+        },
+        "mediaEnabled": {
+          "type": "boolean",
+          "description": "Media player feature toggle."
+        },
+        "micIndicatorEnabled": {
+          "type": "boolean",
+          "description": "Microphone indicator feature toggle."
+        },
+        "quickPanelEnabled": {
+          "type": "boolean",
+          "description": "Quick panel shortcut toggle."
+        },
+        "cricketEnabled": {
+          "type": "boolean",
+          "description": "Live cricket scoreboard pill toggle."
+        },
+        "footballEnabled": {
+          "type": "boolean",
+          "description": "Live football scoreboard pill toggle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "presetId",
+        "name",
+        "widthDp",
+        "heightDp",
+        "horizontalOffsetDp",
+        "verticalOffsetDp",
+        "cornerRadiusDp",
+        "backgroundColorHex",
+        "accentColorHex",
+        "transparencyPercent",
+        "borderGlowEnabled",
+        "borderGlowIntensity",
+        "animationStyle",
+        "animationSpeedMs",
+        "iconSizeDp",
+        "textSizeSp",
+        "islandEnabled",
+        "chargingEnabled",
+        "notificationsEnabled",
+        "mediaEnabled",
+        "micIndicatorEnabled",
+        "quickPanelEnabled",
+        "cricketEnabled",
+        "footballEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Per-user profile, membership state, and preferences."
+    },
+    "/users/{userId}/island_configs/{configId}": {
+      "schema": {
+        "$ref": "#/entities/IslandConfig"
+      },
+      "description": "Per-user Dynamic Island customization presets and active configuration."
+    }
+  }
+}

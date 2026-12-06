@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">NOW GLIDE</string>
+    <string name="notification_listener_label">NOW GLIDE Dynamic Island</string>
+    <string name="overlay_channel_name">NOW GLIDE Dynamic Island</string>
+    <string name="overlay_channel_desc">Keeps the customizable Dynamic Island status overlay active.</string>
+</resources>

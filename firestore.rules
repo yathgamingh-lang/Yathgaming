@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPremiumProof(data) {
+      return ('activationToken' in data) &&
+             data.activationToken is string &&
+             data.activationToken == '2a5f06422d35ac8977cbf311a3178de243428e2c1ca836ed16477cac024360ec';
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.membershipTier in ['FREE', 'PREMIUM'] &&
+             (!('activationToken' in data) || (data.activationToken is string && data.activationToken.size() <= 128)) &&
+             data.languageCode is string &&
+             data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.uiThemeMode in ['AUTO_TIER', 'FREE_RED_GLASS', 'PREMIUM_ROYAL_GOLD', 'CORE_FUSION'] &&
+             data.onboardingCompleted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHexColor(value) {
+      return value is string && value.size() >= 7 && value.size() <= 9 && value.matches('^#[0-9A-Fa-f]{6,8}$');
+    }
+
+    function isValidIslandConfig(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.presetId is string && data.presetId.size() >= 1 && data.presetId.size() <= 40 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.widthDp is int && data.widthDp >= 120 && data.widthDp <= 360 &&
+             data.heightDp is int && data.heightDp >= 28 && data.heightDp <= 84 &&
+             data.horizontalOffsetDp is int && data.horizontalOffsetDp >= -120 && data.horizontalOffsetDp <= 120 &&
+             data.verticalOffsetDp is int && data.verticalOffsetDp >= 0 && data.verticalOffsetDp <= 120 &&
+             data.cornerRadiusDp is int && data.cornerRadiusDp >= 8 && data.cornerRadiusDp <= 42 &&
+             isValidHexColor(data.backgroundColorHex) &&
+             isValidHexColor(data.accentColorHex) &&
+             data.transparencyPercent is int && data.transparencyPercent >= 10 && data.transparencyPercent <= 100 &&
+             data.borderGlowEnabled is bool &&
+             data.borderGlowIntensity is int && data.borderGlowIntensity >= 0 && data.borderGlowIntensity <= 100 &&
+             data.animationStyle in ['SPRING', 'FLUID', 'PULSE', 'HYPER_GLIDE'] &&
+             data.animationSpeedMs is int && data.animationSpeedMs >= 150 && data.animationSpeedMs <= 800 &&
+             data.iconSizeDp is int && data.iconSizeDp >= 14 && data.iconSizeDp <= 32 &&
+             data.textSizeSp is int && data.textSizeSp >= 10 && data.textSizeSp <= 20 &&
+             data.islandEnabled is bool &&
+             data.chargingEnabled is bool &&
+             data.notificationsEnabled is bool &&
+             data.mediaEnabled is bool &&
+             data.micIndicatorEnabled is bool &&
+             data.quickPanelEnabled is bool &&
+             data.cricketEnabled is bool &&
+             data.footballEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      // Strictly isolate user profiles & PII to owner
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      // Creation always starts on FREE unless accompanied by valid server-verified activationToken
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'membershipTier', 'languageCode',
+                         'uiThemeMode', 'onboardingCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'membershipTier',
+                         'activationToken', 'languageCode', 'uiThemeMode',
+                         'onboardingCompleted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming()) &&
+                       (incoming().membershipTier == 'FREE' || isValidPremiumProof(incoming()));
+
+      // Action-based update branches
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       (
+                         // Action 1: Update preferences / onboarding without changing membershipTier
+                         (
+                           incoming().membershipTier == existing().membershipTier &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'email', 'languageCode', 'uiThemeMode',
+                             'onboardingCompleted', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Activate Premium membership with server-verified activation proof
+                         (
+                           existing().membershipTier == 'FREE' &&
+                           incoming().membershipTier == 'PREMIUM' &&
+                           isValidPremiumProof(incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'membershipTier', 'activationToken', 'uiThemeMode',
+                             'onboardingCompleted', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /island_configs/{configId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(configId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(configId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'presetId', 'name', 'widthDp', 'heightDp',
+                           'horizontalOffsetDp', 'verticalOffsetDp', 'cornerRadiusDp',
+                           'backgroundColorHex', 'accentColorHex', 'transparencyPercent',
+                           'borderGlowEnabled', 'borderGlowIntensity', 'animationStyle',
+                           'animationSpeedMs', 'iconSizeDp', 'textSizeSp',
+                           'islandEnabled', 'chargingEnabled', 'notificationsEnabled',
+                           'mediaEnabled', 'micIndicatorEnabled', 'quickPanelEnabled',
+                           'cricketEnabled', 'footballEnabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'presetId', 'name', 'widthDp', 'heightDp',
+                           'horizontalOffsetDp', 'verticalOffsetDp', 'cornerRadiusDp',
+                           'backgroundColorHex', 'accentColorHex', 'transparencyPercent',
+                           'borderGlowEnabled', 'borderGlowIntensity', 'animationStyle',
+                           'animationSpeedMs', 'iconSizeDp', 'textSizeSp',
+                           'islandEnabled', 'chargingEnabled', 'notificationsEnabled',
+                           'mediaEnabled', 'micIndicatorEnabled', 'quickPanelEnabled',
+                           'cricketEnabled', 'footballEnabled', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidIslandConfig(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(configId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidIslandConfig(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'presetId', 'name', 'widthDp', 'heightDp',
+                           'horizontalOffsetDp', 'verticalOffsetDp', 'cornerRadiusDp',
+                           'backgroundColorHex', 'accentColorHex', 'transparencyPercent',
+                           'borderGlowEnabled', 'borderGlowIntensity', 'animationStyle',
+                           'animationSpeedMs', 'iconSizeDp', 'textSizeSp',
+                           'islandEnabled', 'chargingEnabled', 'notificationsEnabled',
+                           'mediaEnabled', 'micIndicatorEnabled', 'quickPanelEnabled',
+                           'cricketEnabled', 'footballEnabled', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(configId);
+      }
+    }
+  }
+}
